@@ -5,6 +5,7 @@ import { AccountForm, CategoryForm, DebtForm, GoalForm, RecurringForm, TxForm } 
 import { accountBalance, bills, byCategory, cashTotal, debtLeft, goalSaved, lastDue, netWorth, nextDue, plan, totals } from '../lib/calc'
 import { long, shift, short, today, daysBetween } from '../lib/cycle'
 import { parseMoney, round2, sum, usd } from '../lib/money'
+import { CatIcon } from '../icon'
 import { BillList } from './Home'
 import { CyclePick } from './Transactions'
 import { exportCsv, exportJson } from '../lib/export'
@@ -29,7 +30,7 @@ export function Budgets() {
     {tb > 0 && <p className="total-line"><span>Usado de tu presupuesto</span><strong>{usd(ts)} de {usd(tb)}</strong></p>}
     <section>{withB.length ? withB.map(x => { const s = of(x.id), left = round2(x.budget - s); return <button className="bar tap" key={x.id} onClick={() => set(x)}><span>{x.name}</span><span>{usd(s)} de {usd(x.budget)}</span><Meter value={s} max={x.budget} label={x.name} warn /><small className={left < 0 ? 'bad' : ''}>{left < 0 ? `Te pasaste por ${usd(-left)}` : `Quedan ${usd(left)}`}</small></button> })
       : <Empty>Toca una categoría de abajo y ponle un límite por ciclo.</Empty>}</section>
-    {rest.length > 0 && <section><h2>Sin límite</h2><ul className="list">{rest.map(x => <li key={x.id}><button className="main tx" onClick={() => set(x)}><span className="grow"><strong>{x.name}</strong><small>{x.grp === 'needs' ? 'Necesidad' : 'Gusto'}</small></span><span className="amt">{usd(of(x.id))}</span></button></li>)}</ul></section>}
+    {rest.length > 0 && <section><h2>Sin límite</h2><ul className="list">{rest.map(x => <li key={x.id}><button className="main tx" onClick={() => set(x)}><CatIcon names={[x.name]} /><span className="grow"><strong>{x.name}</strong><small>{x.grp === 'needs' ? 'Necesidad' : 'Gusto'}</small></span><span className="amt">{usd(of(x.id))}</span></button></li>)}</ul></section>}
     <section><h2>Categorías de ingreso</h2><ul className="list">{d.categories.filter(x => x.kind === 'income').map(x => <li key={x.id}><button className="main" onClick={() => set(x)}><strong>{x.name}</strong></button></li>)}</ul></section>
     {o && <CategoryForm item={it(o)} onClose={() => set(null)} />}</>
 }
@@ -65,7 +66,7 @@ export function Bills() {
     {!all.length && <Empty>Agrega internet, teléfono, la ayuda en casa o algo que sacaste a cuotas. Se apartan de tu dinero libre hasta que los marques como pagados.</Empty>}
     {live.length > 0 && <><p className="total-line"><span>Cada mes se van</span><strong>{usd(sum(live.map(x => x.r.amount)))}</strong></p>
       <section><h2>Este ciclo</h2><BillList onEdit={id => set(d.recurring.find(r => r.id === id)!)} /></section></>}
-    {later.length > 0 && <section><h2>Más adelante</h2><ul className="list">{later.map(({ r, p, next }) => <li key={r.id}><button className="main tx" onClick={() => set(r)}><span className="grow"><strong>{r.name}</strong><small>{p && `Cuota ${p.paid + 1} de ${p.total}. `}Vence el {long(next)}</small></span><span className="amt">{usd(r.amount)}</span></button></li>)}</ul></section>}
+    {later.length > 0 && <section><h2>Más adelante</h2><ul className="list">{later.map(({ r, p, next }) => <li key={r.id}><button className="main tx" onClick={() => set(r)}><CatIcon names={[r.name, d.categories.find(c => c.id === r.category_id)?.name]} /><span className="grow"><strong>{r.name}</strong><small>{p && `Cuota ${p.paid + 1} de ${p.total}. `}Vence el {long(next)}</small></span><span className="amt">{usd(r.amount)}</span></button></li>)}</ul></section>}
     {parts.length > 0 && <section><div className="sh"><h2>Compras a cuotas</h2><span>Debes {usd(sum(parts.map(x => x.p!.owed)))}</span></div>
       {parts.map(({ r, p, next }) => <button className="bar tap" key={r.id} onClick={() => set(r)}><span>{r.name}</span><span>{p!.paid} de {p!.total} cuotas</span><Meter value={p!.paid} max={p!.total} label={r.name} /><small>Faltan {usd(p!.owed)}. Terminas el {long(lastDue(r, next, p!.left))}.</small></button>)}</section>}
     {done.length > 0 && <section><h2>Terminadas</h2><ul className="list">{done.map(({ r, p }) => <li key={r.id}><button className="main tx" onClick={() => set(r)}><span className="grow"><strong>{r.name}</strong><small>{p!.total} cuotas pagadas</small></span><span className="amt">{usd(round2(r.amount * p!.total))}</span></button></li>)}</ul></section>}
@@ -91,7 +92,7 @@ export function Settings() {
     <section className="narrow"><h2>Perfil y salario</h2><Form submit="Guardar cambios" onSave={async () => { await saveProfile(readProfile(name, day, gross)); toast('Cambios guardados'); throw '' }}>
       <Field label="Nombre"><input value={name} maxLength={80} autoComplete="name" onChange={e => setName(e.target.value)} /></Field>
       <div className="two"><Field label="Día de pago" hint="Tus ciclos empiezan ese día."><input inputMode="numeric" value={day} onChange={e => setDay(e.target.value)} /></Field><Field label="Salario bruto al mes" hint="Antes de ISSS, AFP y renta."><Money value={gross} onChange={setGross} /></Field></div></Form></section>
-    <section className="narrow"><h2>Apariencia</h2><div className="seg" role="group" aria-label="Tema">{[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Oscuro']].map(([k, l]) => <button key={k} aria-pressed={theme === k} onClick={() => { setTheme(k); setT(k) }}>{l}</button>)}</div></section>
+    <section className="narrow"><h2>Apariencia</h2><div className="seg" role="group" aria-label="Tema">{[['dark', 'Oscuro'], ['light', 'Claro'], ['auto', 'Automático']].map(([k, l]) => <button key={k} aria-pressed={theme === k} onClick={() => { setTheme(k); setT(k) }}>{l}</button>)}</div></section>
     <section className="narrow"><h2>Tus datos</h2><p className="muted">Descarga una copia cuando quieras.</p><div className="row"><button className="btn ghost" onClick={() => exportCsv(d, d.transactions, toast)}>Movimientos en CSV</button><button className="btn ghost" onClick={() => exportJson(d, toast)}>Respaldo completo</button>{demo && <button className="btn ghost" onClick={() => { resetDemo(); location.reload() }}>Reiniciar la demo</button>}</div></section>
     {!demo && <><section className="narrow"><h2>Acceso</h2><p className="muted">Entras como {email}.</p><Form submit="Cambiar contraseña" onSave={async () => { if (pw.length < 8) throw 'Usa al menos 8 caracteres.'; const { error } = await supabase!.auth.updateUser({ password: pw }); if (error) throw error; setPw(''); toast('Contraseña cambiada'); throw '' }}><Field label="Contraseña nueva" hint="Si entras con Google, aquí puedes crear una."><input type="password" autoComplete="new-password" value={pw} onChange={e => setPw(e.target.value)} /></Field></Form></section>
       <section className="narrow"><h2>Eliminar cuenta</h2><p className="muted">Borra tu acceso y todos tus datos para siempre.</p><button className="btn ghost" onClick={() => setDel(true)}>Eliminar mi cuenta</button></section></>}
@@ -103,5 +104,5 @@ export function readProfile(name: string, day: string, gross: string) {
   if (!(g >= 0)) throw 'Escribe el salario solo con números.'
   return { full_name: name.trim(), payday: n, gross_salary: g }
 }
-export const getTheme = () => { try { return localStorage.getItem('anil-theme') ?? 'auto' } catch { return 'auto' } }
+export const getTheme = () => { try { return localStorage.getItem('anil-theme') ?? 'dark' } catch { return 'dark' } }
 export const setTheme = (t: string) => { t === 'auto' ? document.documentElement.removeAttribute('data-theme') : document.documentElement.setAttribute('data-theme', t); try { localStorage.setItem('anil-theme', t) } catch { /* sin almacenamiento */ } }

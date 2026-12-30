@@ -1,5 +1,6 @@
 import { useStore, errText } from '../store'
 import { Empty, Meter } from '../ui'
+import { CatIcon } from '../icon'
 import { bills, byCategory, free, goalSaved, isSpend, netWorth, plan, totals } from '../lib/calc'
 import { addDays, cycleName, short, today, daysBetween } from '../lib/cycle'
 import { sum, usd } from '../lib/money'
@@ -17,7 +18,7 @@ function Ribbon() {
   const max = Math.max(1, ...days.map(x => x.spent))
   return <div className="ribbon">
     <div className="days" role="img" aria-label={`Gasto por día del ${cycleName(c)}. Hoy es el día ${daysBetween(c.start, now) + 1} de ${c.days}.`}>
-      {days.map(x => <div key={x.date} className="day" data-now={x.date === now} data-past={x.date < now} title={`${short(x.date)}: ${usd(x.spent)}${x.due.map(b => `. Falta pagar ${b.name}, ${usd(b.amount)}`).join('')}`}>
+      {days.map((x, i) => <div key={x.date} className="day" style={{ '--i': i } as React.CSSProperties} data-now={x.date === now} data-past={x.date < now} title={`${short(x.date)}: ${usd(x.spent)}${x.due.map(b => `. Falta pagar ${b.name}, ${usd(b.amount)}`).join('')}`}>
         <i style={{ height: x.spent ? `${Math.max(6, x.spent / max * 100)}%` : 0 }} />{x.due.length > 0 && <b />}</div>)}
     </div>
     <div className="ends"><span>{short(c.start)}</span><span>Próximo pago: {short(c.next)}</span></div>
@@ -40,7 +41,7 @@ export function BillList({ onEdit }: { onEdit?(id: string): void }) {
   }
   if (!list.length) return <Empty>Nada por pagar en este ciclo.</Empty>
   const part = (b: typeof list[number]) => { const p = plan(d, b); return p ? `Cuota ${b.paid ? p.paid : p.paid + 1} de ${p.total}` : '' }
-  return <ul className="list">{list.map(b => <li key={b.id}>
+  return <ul className="list bills">{list.map(b => <li key={b.id}><CatIcon names={[b.name, d.categories.find(c => c.id === b.category_id)?.name]} />
     {onEdit ? <button className="main" onClick={() => onEdit(b.id)}><strong>{b.name}</strong><Due b={b} now={now} part={part(b)} /></button> : <div className="main"><strong>{b.name}</strong><Due b={b} now={now} part={part(b)} /></div>}
     <span className="amt">{usd(b.amount)}</span><button className="btn small ghost" onClick={() => pay(b)}>{b.paid ? 'Deshacer' : 'Pagar'}</button></li>)}</ul>
 }

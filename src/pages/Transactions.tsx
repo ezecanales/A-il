@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, ChevronLeft, ChevronRight, PiggyBank } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { CatIcon } from '../icon'
 import { useStore } from '../store'
 import { Empty, Head } from '../ui'
 import { cycleName, inCycle, shift, short, today, type Cycle } from '../lib/cycle'
@@ -16,8 +17,7 @@ export function TxList({ items, edit, group }: { items: Tx[]; edit(t: Tx): void;
     const cat = d.categories.find(c => c.id === t.category_id)?.name, goal = d.goals.find(g => g.id === t.goal_id)?.name, debt = d.debts.find(x => x.id === t.debt_id)?.name
     const what = cat ?? goal ?? debt ?? (t.kind === 'transfer' ? 'Transferencia' : t.kind === 'income' || t.kind === 'expense' ? 'Sin categoría' : KIND_LABEL[t.kind])
     const inn = IN.includes(t.kind), tr = t.kind === 'transfer'
-    const Icon = tr ? ArrowLeftRight : t.kind === 'saving' || t.kind === 'withdraw' ? PiggyBank : inn ? ArrowDownLeft : ArrowUpRight
-    return <li key={t.id}><button className="main tx" onClick={() => edit(t)}><span className="ic" data-in={inn && t.kind === 'income'}><Icon size={17} aria-hidden /></span>
+    return <li key={t.id}><button className="main tx" onClick={() => edit(t)}><CatIcon kind={t.kind} names={[t.note, cat]} />
       <span className="grow"><strong>{t.note || what}</strong><small>{[t.note ? what : KIND_LABEL[t.kind], tr ? `${name(t.account_id)} a ${name(t.to_account_id)}` : name(t.account_id), !group && short(t.date)].filter(Boolean).join(', ')}</small></span>
       <span className={`amt ${t.kind === 'income' ? 'good' : ''}`}>{tr ? '' : inn ? '+' : '−'}{usd(t.amount)}</span></button></li>
   }

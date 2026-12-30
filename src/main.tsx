@@ -5,5 +5,5 @@ import './styles.css'
 import { App } from './App'
 import { getTheme, setTheme } from './pages/More'
 
-if (getTheme() !== 'auto') setTheme(getTheme())
+setTheme(getTheme())
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
