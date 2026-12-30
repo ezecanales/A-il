@@ -10,6 +10,7 @@ test('cada persona solo ve y toca lo suyo', async () => {
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.uid', true), '')::uuid $$;
     grant usage on schema auth, public to anon, authenticated;`)
   await db.exec(readFileSync('supabase/schema.sql', 'utf8'))
+  await db.exec(readFileSync('supabase/002_pagos_a_cuotas.sql', 'utf8'))
   const A = '00000000-0000-0000-0000-00000000000a', B = '00000000-0000-0000-0000-00000000000b'
   await db.exec(`insert into auth.users values ('${A}','{"full_name":"Ana"}'),('${B}','{"name":"Beto"}')`)
   const as = (u: string) => db.exec(`reset role; set app.uid='${u}'; set role authenticated`)

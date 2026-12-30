@@ -1,6 +1,6 @@
 import { useStore, errText } from '../store'
 import { Empty, Meter } from '../ui'
-import { bills, byCategory, free, goalSaved, isSpend, netWorth, totals } from '../lib/calc'
+import { bills, byCategory, free, goalSaved, isSpend, netWorth, plan, totals } from '../lib/calc'
 import { addDays, cycleName, short, today, daysBetween } from '../lib/cycle'
 import { sum, usd } from '../lib/money'
 import { TxList } from './Transactions'
@@ -38,11 +38,13 @@ export function BillList({ onEdit }: { onEdit?(id: string): void }) {
       }
     } catch (e) { toast(errText(e)) }
   }
+  if (!list.length) return <Empty>Nada por pagar en este ciclo.</Empty>
+  const part = (b: typeof list[number]) => { const p = plan(d, b); return p ? `Cuota ${b.paid ? p.paid : p.paid + 1} de ${p.total}` : '' }
   return <ul className="list">{list.map(b => <li key={b.id}>
-    {onEdit ? <button className="main" onClick={() => onEdit(b.id)}><strong>{b.name}</strong><Due b={b} now={now} /></button> : <div className="main"><strong>{b.name}</strong><Due b={b} now={now} /></div>}
+    {onEdit ? <button className="main" onClick={() => onEdit(b.id)}><strong>{b.name}</strong><Due b={b} now={now} part={part(b)} /></button> : <div className="main"><strong>{b.name}</strong><Due b={b} now={now} part={part(b)} /></div>}
     <span className="amt">{usd(b.amount)}</span><button className="btn small ghost" onClick={() => pay(b)}>{b.paid ? 'Deshacer' : 'Pagar'}</button></li>)}</ul>
 }
-const Due = ({ b, now }: { b: { paid?: Tx; due: string }; now: string }) => <small className={!b.paid && b.due < now ? 'bad' : ''}>{b.paid ? `Pagado el ${short(b.paid.date)}` : b.due < now ? `Venció el ${short(b.due)}` : b.due === now ? 'Vence hoy' : `Vence el ${short(b.due)}`}</small>
+const Due = ({ b, now, part }: { b: { paid?: Tx; due: string }; now: string; part: string }) => <small className={!b.paid && b.due < now ? 'bad' : ''}>{part && `${part}. `}{b.paid ? `Pagado el ${short(b.paid.date)}` : b.due < now ? `Venció el ${short(b.due)}` : b.due === now ? 'Vence hoy' : `Vence el ${short(b.due)}`}</small>
 
 export function Home({ edit }: { edit(t: Tx): void }) {
   const { data: d, cycle: c, profile, go } = useStore()

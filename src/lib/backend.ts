@@ -41,7 +41,7 @@ export function cloud(sb: SupabaseClient, userId: string): Backend {
   }
 }
 
-const KEY = 'anil-demo-1'
+const KEY = 'anil-demo-2'
 /** Aplica en memoria las mismas reglas de borrado que tiene la base de datos. */
 export function cascade(d: Data, t: Table, id: string): Data {
   const n: any = { ...d, [t]: (d[t] as any[]).filter(r => r.id !== id) }

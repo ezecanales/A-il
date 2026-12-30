@@ -6,7 +6,7 @@ export interface Account { id: string; name: string; kind: AccountKind; opening:
 export interface Category { id: string; name: string; kind: 'income' | 'expense'; grp: Group; budget: number }
 export interface Goal { id: string; name: string; target: number; due: string | null }
 export interface Debt { id: string; name: string; direction: 'owe' | 'owed'; initial: number; due: string | null }
-export interface Recurring { id: string; name: string; amount: number; day: number; account_id: string | null; category_id: string | null }
+export interface Recurring { id: string; name: string; amount: number; day: number; account_id: string | null; category_id: string | null; starts?: string | null; installments?: number | null; paid_before?: number }
 export interface Payslip { id: string; date: string; gross: number; extra: number; isss: number; afp: number; renta: number; other: number; net: number; note: string }
 export interface Tx {
   id: string; kind: TxKind; amount: number; date: string; note: string; account_id: string

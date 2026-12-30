@@ -17,7 +17,8 @@ export function demoData(): Data {
     recurring: [{ id: 'r1', name: 'Aporte a la casa', amount: 100, day: 22, account_id: 'bank', category_id: 'home' },
       { id: 'r2', name: 'Plan del teléfono', amount: 15, day: 5, account_id: 'bank', category_id: 'tel' },
       { id: 'r3', name: 'Mensualidad de estudios', amount: 65, day: 10, account_id: 'bank', category_id: 'stu' },
-      { id: 'r4', name: 'Música', amount: 5.99, day: 14, account_id: 'bank', category_id: 'sub' }],
+      { id: 'r4', name: 'Música', amount: 5.99, day: 14, account_id: 'bank', category_id: 'sub' },
+      { id: 'r5', name: 'Computadora', amount: 45, day: 23, account_id: 'bank', category_id: 'buy', installments: 12, paid_before: 1 }],
     payslips: [], transactions: [],
   }
   let i = 0

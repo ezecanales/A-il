@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useStore } from './store'
 import { Field, Form, Modal, Money, need, text } from './ui'
-import { today } from './lib/cycle'
-import { parseMoney, usd } from './lib/money'
-import { accountBalance, debtLeft, goalSaved } from './lib/calc'
+import { addMonths, long, toDate, today } from './lib/cycle'
+import { parseMoney, round2, usd } from './lib/money'
+import { accountBalance, debtLeft, goalSaved, nextDue, plan } from './lib/calc'
 import type { Account, Category, Debt, Goal, Recurring, Tx, TxKind } from './lib/types'
 
 const s = (n?: number) => n ? n.toFixed(2) : ''
@@ -127,15 +127,33 @@ export function DebtForm({ item, onClose }: P<Debt>) {
 }
 
 export function RecurringForm({ item, onClose }: P<Recurring>) {
-  const { data: d, insert, update, remove, toast } = useStore()
-  const [name, setName] = useState(item?.name ?? ''), [amount, setAmount] = useState(s(item?.amount)), [day, setDay] = useState(String(item?.day ?? '')), [acc, setAcc] = useState(item?.account_id ?? d.accounts[0]?.id ?? ''), [cat, setCat] = useState(item?.category_id ?? '')
+  const { data: d, profile, insert, update, remove, toast } = useStore()
+  const pl = item && plan(d, item), next0 = item ? nextDue(d, item, profile.payday) : ''
+  const [name, setName] = useState(item?.name ?? ''), [amount, setAmount] = useState(s(item?.amount)), [next, setNext] = useState(next0)
+  const [acc, setAcc] = useState(item?.account_id ?? d.accounts[0]?.id ?? ''), [cat, setCat] = useState(item?.category_id ?? '')
+  const [parts, setParts] = useState(!!pl), [total, setTotal] = useState(pl ? String(pl.total) : ''), [paid, setPaid] = useState(pl ? String(pl.paid) : '')
+  const n = Number(total), p = Number(paid || 0), a = parseMoney(amount), ok = parts && Number.isInteger(n) && Number.isInteger(p) && p >= 0 && n > p && n <= 600 && a > 0
+  const used = item ? d.transactions.filter(t => t.recurring_id === item.id).length : 0
   return <Modal title={item ? 'Editar pago fijo' : 'Nuevo pago fijo'} onClose={onClose}><Form submit="Guardar" onSave={async () => {
-    const dn = Number(day); if (!Number.isInteger(dn) || dn < 1 || dn > 31) throw 'Escribe el día de pago, del 1 al 31.'
-    const row = { name: text(name), amount: need(amount), day: dn, account_id: acc || null, category_id: cat || null }
-    item ? await update('recurring', item.id, row) : await insert('recurring', row); toast('Pago fijo guardado'); onClose()
+    const base = { name: text(name), amount: need(amount) }
+    let inst = { installments: null as number | null, paid_before: 0 }
+    if (parts) {
+      if (!Number.isInteger(n) || n < 1 || n > 600) throw 'Escribe cuántas cuotas son en total.'
+      if (!Number.isInteger(p) || p < 0 || p > n) throw `Las cuotas pagadas van de 0 a ${n}.`
+      if (p < used) throw `Aquí ya registraste ${used} ${used === 1 ? 'pago' : 'pagos'}. El número no puede ser menor.`
+      inst = { installments: n, paid_before: p - used }
+    }
+    if (!next) throw 'Elige la fecha del próximo pago.'
+    // Si la fecha no cambió se conserva el día original (un 31 no se vuelve 28 en febrero).
+    const when = item && next === next0 ? { day: item.day, starts: item.starts ?? null } : { day: toDate(next).getDate(), starts: next }
+    const row = { ...base, ...when, ...inst, account_id: acc || null, category_id: cat || null }
+    item ? await update('recurring', item.id, row) : await insert('recurring', row); toast(parts ? 'Compra a cuotas guardada' : 'Pago fijo guardado'); onClose()
   }} onDelete={item ? async () => { await remove('recurring', item.id); toast('Pago fijo eliminado'); onClose() } : undefined} deleteText="Se eliminará el pago fijo. Lo que ya pagaste queda en tus movimientos.">
-    <Field label="Nombre"><input value={name} maxLength={60} onChange={e => setName(e.target.value)} autoFocus placeholder="Internet, alquiler, cuota" /></Field>
-    <div className="two"><Field label="Monto al mes"><Money value={amount} onChange={setAmount} /></Field><Field label="Día del mes"><input inputMode="numeric" value={day} onChange={e => setDay(e.target.value)} placeholder="15" /></Field></div>
+    <div className="seg" role="group" aria-label="Tipo de pago"><button type="button" aria-pressed={!parts} onClick={() => setParts(false)}>Cada mes</button><button type="button" aria-pressed={parts} onClick={() => setParts(true)}>A cuotas</button></div>
+    <Field label={parts ? 'Qué compraste' : 'Nombre'}><input value={name} maxLength={60} onChange={e => setName(e.target.value)} autoFocus placeholder={parts ? 'Computadora, teléfono, moto' : 'Internet, alquiler, gimnasio'} /></Field>
+    <div className="two"><Field label={parts ? 'Monto de cada cuota' : 'Monto al mes'}><Money value={amount} onChange={setAmount} /></Field><Field label={parts ? 'Próxima cuota' : 'Próximo pago'} hint="Se repite ese día cada mes."><input type="date" value={next} onChange={e => setNext(e.target.value)} /></Field></div>
+    {parts && <div className="two"><Field label="Cuotas en total"><input inputMode="numeric" value={total} onChange={e => setTotal(e.target.value)} placeholder="12" /></Field><Field label="Cuotas ya pagadas"><input inputMode="numeric" value={paid} onChange={e => setPaid(e.target.value)} placeholder="0" /></Field></div>}
+    {ok && <p className="slip sum">Te faltan {n - p} {n - p === 1 ? 'cuota' : 'cuotas'}, {usd(round2(a * (n - p)))} en total.{next && ` Terminas el ${long(addMonths(next, n - p - 1))}.`}</p>}
     <div className="two"><Field label="Se paga de"><select value={acc} onChange={e => setAcc(e.target.value)}>{d.accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
       <Field label="Categoría"><select value={cat} onChange={e => setCat(e.target.value)}><option value="">Sin categoría</option>{d.categories.filter(c => c.kind === 'expense').map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field></div>
   </Form></Modal>

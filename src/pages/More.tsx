@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useStore, errText } from '../store'
 import { Chart, Empty, Field, Form, Head, Meter, Modal, Money } from '../ui'
 import { AccountForm, CategoryForm, DebtForm, GoalForm, RecurringForm, TxForm } from '../forms'
-import { accountBalance, byCategory, cashTotal, debtLeft, goalSaved, netWorth, totals } from '../lib/calc'
+import { accountBalance, bills, byCategory, cashTotal, debtLeft, goalSaved, lastDue, netWorth, nextDue, plan, totals } from '../lib/calc'
 import { long, shift, short, today, daysBetween } from '../lib/cycle'
 import { parseMoney, round2, sum, usd } from '../lib/money'
 import { BillList } from './Home'
@@ -57,9 +57,18 @@ export function Debts() {
     {o && <DebtForm item={it(o)} onClose={() => set(null)} />}{tx && <TxForm preset={tx} onClose={() => setTx(null)} />}</>
 }
 export function Bills() {
-  const { data: d } = useStore(), [o, set] = useState<Open<Recurring>>(null)
+  const { data: d, cycle, profile } = useStore(), [o, set] = useState<Open<Recurring>>(null)
+  const all = d.recurring.map(r => { const p = plan(d, r); return { r, p, next: nextDue(d, r, profile.payday) } })
+  const live = all.filter(x => x.p?.left !== 0), parts = live.filter(x => x.p), done = all.filter(x => x.p?.left === 0)
+  const now = new Set(bills(d, cycle).map(b => b.id)), later = live.filter(x => !now.has(x.r.id)).sort((a, b) => a.next.localeCompare(b.next))
   return <><Head title="Pagos fijos"><button className="btn" onClick={() => set('new')}>Nuevo pago fijo</button></Head>
-    {d.recurring.length ? <><p className="total-line"><span>Cada mes se van</span><strong>{usd(sum(d.recurring.map(r => r.amount)))}</strong></p><BillList onEdit={id => set(d.recurring.find(r => r.id === id)!)} /></> : <Empty>Agrega internet, teléfono, cuotas o la ayuda en casa. Se apartan de tu dinero libre hasta que los marques como pagados.</Empty>}
+    {!all.length && <Empty>Agrega internet, teléfono, la ayuda en casa o algo que sacaste a cuotas. Se apartan de tu dinero libre hasta que los marques como pagados.</Empty>}
+    {live.length > 0 && <><p className="total-line"><span>Cada mes se van</span><strong>{usd(sum(live.map(x => x.r.amount)))}</strong></p>
+      <section><h2>Este ciclo</h2><BillList onEdit={id => set(d.recurring.find(r => r.id === id)!)} /></section></>}
+    {later.length > 0 && <section><h2>Más adelante</h2><ul className="list">{later.map(({ r, p, next }) => <li key={r.id}><button className="main tx" onClick={() => set(r)}><span className="grow"><strong>{r.name}</strong><small>{p && `Cuota ${p.paid + 1} de ${p.total}. `}Vence el {long(next)}</small></span><span className="amt">{usd(r.amount)}</span></button></li>)}</ul></section>}
+    {parts.length > 0 && <section><div className="sh"><h2>Compras a cuotas</h2><span>Debes {usd(sum(parts.map(x => x.p!.owed)))}</span></div>
+      {parts.map(({ r, p, next }) => <button className="bar tap" key={r.id} onClick={() => set(r)}><span>{r.name}</span><span>{p!.paid} de {p!.total} cuotas</span><Meter value={p!.paid} max={p!.total} label={r.name} /><small>Faltan {usd(p!.owed)}. Terminas el {long(lastDue(r, next, p!.left))}.</small></button>)}</section>}
+    {done.length > 0 && <section><h2>Terminadas</h2><ul className="list">{done.map(({ r, p }) => <li key={r.id}><button className="main tx" onClick={() => set(r)}><span className="grow"><strong>{r.name}</strong><small>{p!.total} cuotas pagadas</small></span><span className="amt">{usd(round2(r.amount * p!.total))}</span></button></li>)}</ul></section>}
     {o && <RecurringForm item={it(o)} onClose={() => set(null)} />}</>
 }
 export function Reports() {

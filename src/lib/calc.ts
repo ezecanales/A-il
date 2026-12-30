@@ -1,6 +1,6 @@
-import type { Data, Tx, Debt, Goal, Account, Group } from './types'
+import type { Data, Tx, Debt, Goal, Account, Group, Recurring } from './types'
 import { sum, round2 } from './money'
-import { inCycle, dueIn, today, daysBetween, type Cycle } from './cycle'
+import { inCycle, dueIn, today, daysBetween, cycleOf, addMonths, type Cycle } from './cycle'
 
 const IN = new Set(['income', 'withdraw', 'debt_collect'])
 /** Efecto de un movimiento sobre una cuenta. */
@@ -43,11 +43,30 @@ export function split(d: Data, c: Cycle) {
     t.kind === 'debt_pay' ? grp === 'needs' : t.kind === 'expense' && (d.categories.find(x => x.id === t.category_id)?.grp ?? 'wants') === grp)).map(t => t.amount))
   return { needs: g('needs'), wants: g('wants'), save: totals(d, c).saved }
 }
+/** Avance de una compra a cuotas; null si el pago se repite sin fin. */
+export function plan(d: Data, r: Recurring, upTo = '9999') {
+  if (!r.installments) return null
+  const inApp = d.transactions.filter(t => t.recurring_id === r.id && t.date <= upTo).length
+  const paid = Math.min(r.installments, (r.paid_before ?? 0) + inApp), left = r.installments - paid
+  return { total: r.installments, inApp, paid, left, owed: round2(left * r.amount) }
+}
+/** Próximo vencimiento sin pagar, a partir del ciclo actual. */
+export function nextDue(d: Data, r: Recurring, payday: number, now = today()): string {
+  let c = cycleOf(now, payday)
+  if (r.starts && r.starts > c.end) return r.starts
+  for (let i = 0; i < 3; i++) {
+    const due = dueIn(c, r.day)
+    if (!d.transactions.some(t => t.recurring_id === r.id && inCycle(t.date, c)) && !(r.starts && due < r.starts)) return due
+    c = cycleOf(c.next, payday)
+  }
+  return dueIn(c, r.day)
+}
+export const lastDue = (r: Recurring, next: string, left: number) => addMonths(next, left - 1, r.day)
 export function bills(d: Data, c: Cycle) {
   return d.recurring.map(r => {
     const paid = d.transactions.find(t => t.recurring_id === r.id && inCycle(t.date, c))
     return { ...r, due: dueIn(c, r.day), paid }
-  }).sort((a, b) => a.due.localeCompare(b.due))
+  }).filter(b => b.paid || (!(b.starts && b.due < b.starts) && plan(d, b)?.left !== 0)).sort((a, b) => a.due.localeCompare(b.due))
 }
 /** Dinero en cuentas menos los pagos fijos que faltan antes del próximo día de pago. */
 export function free(d: Data, c: Cycle) {
@@ -61,6 +80,7 @@ export function free(d: Data, c: Cycle) {
 export function netWorth(d: Data, upTo?: string) {
   return sum([
     cashTotal(d, upTo), ...d.goals.map(g => goalSaved(d, g, upTo)),
+    ...d.recurring.map(r => -(plan(d, r, upTo ?? today())?.owed ?? 0)),
     ...d.debts.map(x => debtLeft(d, x, upTo) * (x.direction === 'owe' ? -1 : 1)),
   ])
 }

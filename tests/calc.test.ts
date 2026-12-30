@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest'
 import { deductions, parseMoney, sum } from '../src/lib/money'
 import { cycleOf, dueIn, shift } from '../src/lib/cycle'
-import { accountBalance, debtLeft, goalSaved, netWorth, totals } from '../src/lib/calc'
-import type { Data, Tx } from '../src/lib/types'
+import { accountBalance, bills, debtLeft, lastDue, nextDue, plan, goalSaved, netWorth, totals } from '../src/lib/calc'
+import type { Data, Recurring, Tx } from '../src/lib/types'
 
 test('descuentos de ley', () => {
   expect(deductions(800)).toEqual({ isss: 24, afp: 58, base: 718, renta: 34.47, net: 683.53 })
@@ -41,4 +41,21 @@ test('saldos, metas, deudas y patrimonio cuadran', () => {
   expect(debtLeft(d, d.debts[0], '9999')).toBe(160)
   expect(netWorth(d, '9999')).toBe(549.75)
   expect(totals(d, cycleOf('2027-01-22', 20))).toEqual({ income: 700, expense: 90.25, saved: 80, left: 609.75 })
+})
+
+test('compra a cuotas: empieza cuando toca, avanza y termina', () => {
+  const r: Recurring = { id: 'r', name: 'Compu', amount: 100, day: 23, account_id: 'b', category_id: null, starts: '2027-01-23', installments: 4, paid_before: 1 }
+  const pay = (date: string) => ({ id: date, kind: 'expense', amount: 100, date, note: '', account_id: 'b', recurring_id: 'r' }) as Tx
+  const d = (...p: string[]): Data => ({ accounts: [], categories: [], goals: [], debts: [], payslips: [], recurring: [r], transactions: p.map(pay) })
+  const dic = cycleOf('2026-12-30', 20), ene = cycleOf('2027-01-25', 20), abr = cycleOf('2027-04-25', 20)
+  expect(bills(d(), dic)).toHaveLength(0)
+  expect(nextDue(d(), r, 20, '2026-12-30')).toBe('2027-01-23')
+  expect(bills(d(), ene)[0].due).toBe('2027-01-23')
+  expect(plan(d(), r)).toMatchObject({ paid: 1, left: 3, owed: 300 })
+  expect(lastDue(r, '2027-01-23', 3)).toBe('2027-03-23')
+  expect(nextDue(d('2027-01-23'), r, 20, '2027-01-25')).toBe('2027-02-23')
+  const all = d('2027-01-23', '2027-02-23', '2027-03-23')
+  expect(plan(all, r)).toMatchObject({ paid: 4, left: 0, owed: 0 })
+  expect(bills(all, abr)).toHaveLength(0)
+  expect(netWorth(d('2027-01-23'), '2027-02-01')).toBe(-200)
 })

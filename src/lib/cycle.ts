@@ -35,6 +35,8 @@ export function dueIn(c: Cycle, day: number): string {
   const b = clamp(e.getFullYear(), e.getMonth(), day)
   return b > c.end ? c.end : b < c.start ? c.start : b
 }
+/** La misma fecha n meses después, recortada si el mes es más corto. */
+export const addMonths = (s: string, n: number, day = toDate(s).getDate()) => { const d = toDate(s), m = new Date(d.getFullYear(), d.getMonth() + n, 1); return clamp(m.getFullYear(), m.getMonth(), day) }
 const M = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 export const short = (s: string) => { const d = toDate(s); return `${d.getDate()} ${M[d.getMonth()]}` }
 export const long = (s: string) => `${short(s)} ${toDate(s).getFullYear()}`
