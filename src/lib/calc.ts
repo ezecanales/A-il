@@ -50,6 +50,18 @@ export function split(d: Data, c: Cycle) {
     t.kind === 'debt_pay' ? grp === 'needs' : t.kind === 'expense' && (d.categories.find(x => x.id === t.category_id)?.grp ?? 'wants') === grp)).map(t => t.amount))
   return { needs: g('needs'), wants: g('wants'), save: totals(d, c).saved }
 }
+/** Divide un salario según el plan. El ahorro absorbe el centavo del redondeo para que las partes sumen el total. */
+export function shares(net: number, plan: { needs: number; wants: number; save: number }) {
+  const needs = round2(net * plan.needs / 100), wants = round2(net * plan.wants / 100)
+  return { needs, wants, save: round2(net - needs - wants) }
+}
+/** Presupuesto del ciclo: lo asignado a cada parte, lo usado y lo que queda. Sin salario registrado usa el estimado. */
+export function envelopes(d: Data, c: Cycle, plan: { needs: number; wants: number; save: number }, estimate: number) {
+  const paid = sum(d.payslips.filter(p => inCycle(slipDate(d, p), c)).map(p => p.net))
+  const net = paid || estimate, has = shares(net, plan), used = split(d, c)
+  const rows = (['needs', 'wants', 'save'] as const).map(k => ({ k, pct: plan[k], total: has[k], used: used[k], left: round2(has[k] - used[k]) }))
+  return { net, estimated: !paid, rows, left: sum(rows.map(r => r.left)) }
+}
 /** Avance de una compra a cuotas; null si el pago se repite sin fin. */
 export function plan(d: Data, r: Recurring, upTo = '9999') {
   if (!r.installments) return null

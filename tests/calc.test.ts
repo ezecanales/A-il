@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { deductions, parseMoney, sum } from '../src/lib/money'
 import { cycleOf, dueIn, payCycle, shift } from '../src/lib/cycle'
-import { accountBalance, bills, debtLeft, free, lastDue, nextDue, openingFor, plan, goalSaved, netWorth, totals, withDue } from '../src/lib/calc'
+import { accountBalance, bills, debtLeft, envelopes, free, lastDue, nextDue, openingFor, plan, goalSaved, netWorth, shares, totals, withDue } from '../src/lib/calc'
 import type { Data, Recurring, Tx } from '../src/lib/types'
 
 test('descuentos de ley', () => {
@@ -105,4 +105,15 @@ test('corregir el saldo de hoy no mezcla movimientos futuros', () => {
   expect(accountBalance(d, d.accounts[0])).toBe(500)
   expect(openingFor(d, d.accounts[0], 500)).toBe(500)
   expect(openingFor(d, d.accounts[0], 450)).toBe(450)
+})
+
+test('el reparto descuenta cada gasto de su parte', () => {
+  const plan = { needs: 50, wants: 30, save: 20 }, c = cycleOf('2027-01-25', 20)
+  const d: Data = { ...base([tx({ amount: 20, category_id: 'n' }), tx({ amount: 5 }), tx({ amount: 99, date: '2027-01-19' })]), categories: [{ id: 'n', name: 'Comida', kind: 'expense', grp: 'needs', budget: 0 }] }
+  const e = envelopes(d, c, plan, 590.64)
+  expect(e).toMatchObject({ net: 590.64, estimated: true, left: 565.64 })
+  expect(e.rows.map(r => [r.total, r.used, r.left])).toEqual([[295.32, 20, 275.32], [177.19, 5, 172.19], [118.13, 0, 118.13]])
+  const slip = { id: 'p', date: '2027-01-20', gross: 0, extra: 0, isss: 0, afp: 0, renta: 0, other: 0, net: 600, note: '' }
+  expect(envelopes({ ...d, payslips: [slip] }, c, plan, 590.64)).toMatchObject({ net: 600, estimated: false, left: 575 })
+  const s = shares(100.01, { needs: 33, wants: 33, save: 34 }); expect(sum([s.needs, s.wants, s.save])).toBe(100.01)
 })
