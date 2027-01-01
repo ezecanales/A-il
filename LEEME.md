@@ -7,7 +7,7 @@ Hecha con React, TypeScript, Vite y Supabase (acceso y base de datos PostgreSQL)
 
 ### 1. Supabase (ya está hecho)
 El proyecto `anil` ya existe en tu organización Personales, con las tablas y la seguridad instaladas.
-La URL y la clave publicable ya están en `.env.production`. No vuelvas a ejecutar `supabase/schema.sql`; queda como referencia.
+La URL y la clave publicable ya están en `.env.production`. No vuelvas a ejecutar los archivos de `supabase/`; ya están aplicados y quedan como referencia.
 La clave `secret` o `service_role` nunca va en esta app.
 
 ### 2. GitHub y Vercel

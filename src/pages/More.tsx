@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useStore, errText } from '../store'
 import { Chart, Empty, Field, Form, Head, Meter, Modal, Money } from '../ui'
 import { AccountForm, CategoryForm, DebtForm, GoalForm, RecurringForm, TxForm } from '../forms'
-import { accountBalance, bills, byCategory, cashTotal, debtLeft, goalSaved, lastDue, netWorth, nextDue, plan, totals } from '../lib/calc'
+import { accountBalance, bills, byCategory, cashTotal, debtLeft, goalSaved, lastDue, netWorth, nextDue, openAccounts, plan, totals } from '../lib/calc'
 import { long, shift, short, today, daysBetween } from '../lib/cycle'
 import { parseMoney, round2, sum, usd } from '../lib/money'
 import { CatIcon } from '../icon'
@@ -16,10 +16,11 @@ type Open<T> = T | 'new' | null
 const it = <T,>(o: Open<T>) => o === 'new' || !o ? undefined : o as T
 
 export function Accounts() {
-  const { data: d } = useStore(), [o, set] = useState<Open<Account>>(null), [tr, setTr] = useState(false)
-  return <><Head title="Cuentas">{d.accounts.length > 1 && <button className="btn ghost" onClick={() => setTr(true)}>Transferir</button>}<button className="btn" onClick={() => set('new')}>Nueva cuenta</button></Head>
+  const { data: d, update, toast } = useStore(), old = d.accounts.filter(a => a.archived), [o, set] = useState<Open<Account>>(null), [tr, setTr] = useState(false)
+  return <><Head title="Cuentas">{openAccounts(d).length > 1 && <button className="btn ghost" onClick={() => setTr(true)}>Transferir</button>}<button className="btn" onClick={() => set('new')}>Nueva cuenta</button></Head>
     <p className="total-line"><span>Total en cuentas</span><strong>{usd(cashTotal(d))}</strong></p>
-    <ul className="list">{d.accounts.map(a => { const b = accountBalance(d, a); return <li key={a.id}><button className="main tx" onClick={() => set(a)}><span className="grow"><strong>{a.name}</strong><small>{{ bank: 'Banco', cash: 'Efectivo', credit: 'Tarjeta de crédito' }[a.kind]}</small></span><span className={`amt ${b < 0 ? 'bad' : ''}`}>{usd(b)}</span></button></li> })}</ul>
+    <ul className="list">{openAccounts(d).map(a => { const b = accountBalance(d, a); return <li key={a.id}><button className="main tx" onClick={() => set(a)}><span className="grow"><strong>{a.name}</strong><small>{{ bank: 'Banco', cash: 'Efectivo', credit: 'Tarjeta de crédito' }[a.kind]}</small></span><span className={`amt ${b < 0 ? 'bad' : ''}`}>{usd(b)}</span></button></li> })}</ul>
+    {old.length > 0 && <section><h2>Archivadas</h2><ul className="list">{old.map(a => <li key={a.id}><div className="main"><strong>{a.name}</strong></div><button className="btn small ghost" onClick={async () => { try { await update('accounts', a.id, { archived: false }); toast('Cuenta reactivada') } catch (e) { toast(errText(e)) } }}>Reactivar</button></li>)}</ul></section>}
     {o && <AccountForm item={it(o)} onClose={() => set(null)} />}{tr && <TxForm preset={{ kind: 'transfer' }} onClose={() => setTr(false)} />}</>
 }
 export function Budgets() {
@@ -68,7 +69,7 @@ export function Bills() {
       <section><h2>Este ciclo</h2><BillList onEdit={id => set(d.recurring.find(r => r.id === id)!)} /></section></>}
     {later.length > 0 && <section><h2>Más adelante</h2><ul className="list">{later.map(({ r, p, next }) => <li key={r.id}><button className="main tx" onClick={() => set(r)}><CatIcon names={[r.name, d.categories.find(c => c.id === r.category_id)?.name]} /><span className="grow"><strong>{r.name}</strong><small>{p && `Cuota ${p.paid + 1} de ${p.total}. `}Vence el {long(next)}</small></span><span className="amt">{usd(r.amount)}</span></button></li>)}</ul></section>}
     {parts.length > 0 && <section><div className="sh"><h2>Compras a cuotas</h2><span>Debes {usd(sum(parts.map(x => x.p!.owed)))}</span></div>
-      {parts.map(({ r, p, next }) => <button className="bar tap" key={r.id} onClick={() => set(r)}><span>{r.name}</span><span>{p!.paid} de {p!.total} cuotas</span><Meter value={p!.paid} max={p!.total} label={r.name} /><small>Faltan {usd(p!.owed)}. Terminas el {long(lastDue(r, next, p!.left))}.</small></button>)}</section>}
+      {parts.map(({ r, p }) => <button className="bar tap" key={r.id} onClick={() => set(r)}><span>{r.name}</span><span>{p!.paid} de {p!.total} cuotas</span><Meter value={p!.paid} max={p!.total} label={r.name} /><small>Faltan {usd(p!.owed)}. Terminas el {long(lastDue(d, r, profile.payday, p!.left))}.</small></button>)}</section>}
     {done.length > 0 && <section><h2>Terminadas</h2><ul className="list">{done.map(({ r, p }) => <li key={r.id}><button className="main tx" onClick={() => set(r)}><span className="grow"><strong>{r.name}</strong><small>{p!.total} cuotas pagadas</small></span><span className="amt">{usd(round2(r.amount * p!.total))}</span></button></li>)}</ul></section>}
     {o && <RecurringForm item={it(o)} onClose={() => set(null)} />}</>
 }

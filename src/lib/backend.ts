@@ -46,7 +46,7 @@ const KEY = 'anil-demo-2'
 export function cascade(d: Data, t: Table, id: string): Data {
   const n: any = { ...d, [t]: (d[t] as any[]).filter(r => r.id !== id) }
   const nul = (tb: Table, col: string) => { n[tb] = n[tb].map((r: any) => r[col] === id ? { ...r, [col]: null } : r) }
-  if (t === 'accounts') { n.transactions = n.transactions.filter((x: any) => x.account_id !== id && x.to_account_id !== id); nul('recurring', 'account_id') }
+  if (t === 'accounts') nul('recurring', 'account_id')
   if (t === 'categories') { nul('transactions', 'category_id'); nul('recurring', 'category_id') }
   if (t === 'goals') n.transactions = n.transactions.filter((x: any) => x.goal_id !== id)
   if (t === 'debts') nul('transactions', 'debt_id')
@@ -61,9 +61,15 @@ export function demo(): Backend {
   return {
     demo: true,
     load: async () => structuredClone(s),
-    insert: async (t, row) => { const r = { ...row, id: crypto.randomUUID(), created_at: new Date().toISOString() }; (s.data[t] as any[]) = [...s.data[t], r]; save(); return r },
+    insert: async (t, row) => {
+      if (t === 'transactions' && row.recurring_id && row.due_date && s.data.transactions.some(x => x.recurring_id === row.recurring_id && x.due_date === row.due_date)) throw { code: '23505' }
+      const r = { ...row, id: crypto.randomUUID(), created_at: new Date().toISOString() }; (s.data[t] as any[]) = [...s.data[t], r]; save(); return r
+    },
     update: async (t, id, patch) => { (s.data[t] as any[]) = (s.data[t] as any[]).map(r => r.id === id ? { ...r, ...patch } : r); save() },
-    remove: async (t, id) => { s.data = cascade(s.data, t, id); save() },
+    remove: async (t, id) => {
+      if (t === 'accounts' && s.data.transactions.some(x => x.account_id === id || x.to_account_id === id)) throw { code: '23503' }
+      s.data = cascade(s.data, t, id); save()
+    },
     saveProfile: async p => { s.profile = { ...s.profile, ...p }; save() },
   }
 }

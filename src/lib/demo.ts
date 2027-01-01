@@ -35,7 +35,7 @@ export function demoData(): Data {
     add({ kind: 'saving', amount: 70 + (5 - n) * 5, date: addDays(c.start, 1), goal_id: 'g1' })
     add({ kind: 'saving', amount: 30, date: addDays(c.start, 1), goal_id: 'g2' })
     if (n < 3) add({ kind: 'debt_pay', amount: 40, date: addDays(c.start, 2), debt_id: 'd1', note: 'Cuota' })
-    for (const r of d.recurring) add({ kind: 'expense', amount: r.amount, date: dueIn(c, r.day), category_id: r.category_id, recurring_id: r.id, note: r.name })
+    for (const r of d.recurring) add({ kind: 'expense', amount: r.amount, date: dueIn(c, r.day), category_id: r.category_id, recurring_id: r.id, due_date: dueIn(c, r.day), note: r.name })
     const day: [number, string, number, string, string][] = [[1, 'food', 28.4, 'Súper', 'bank'], [3, 'bus', 10, 'Pasajes de la semana', 'cash'], [4, 'food', 6.5, 'Almuerzo', 'cash'],
       [6, 'out', 14.75, 'Cine', 'bank'], [8, 'food', 24.1, 'Súper', 'bank'], [10, 'bus', 10, 'Pasajes de la semana', 'cash'], [12, 'food', 5.25, 'Pupusas', 'cash'],
       [15, 'buy', 22 + n * 4, 'Ropa', 'bank'], [17, 'bus', 10, 'Pasajes de la semana', 'cash'], [18, 'food', 31.2, 'Súper', 'bank'], [22, 'out', 11.5, 'Salida', 'cash'], [24, 'bus', 10, 'Pasajes de la semana', 'cash'], [26, 'food', 18.9, 'Súper', 'bank']]

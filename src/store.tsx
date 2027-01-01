@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { cascade, type Backend } from './lib/backend'
 import type { Data, Profile, Row, Table } from './lib/types'
 import { cycleOf, today, type Cycle } from './lib/cycle'
+import { withDue } from './lib/calc'
 
 interface Store {
   data: Data; profile: Profile; cycle: Cycle; demo: boolean; email: string
@@ -14,13 +15,15 @@ interface Store {
 const Ctx = createContext<Store>(null!)
 export const useStore = () => useContext(Ctx)
 export const errText = (e: any) => !navigator.onLine ? 'No hay conexión a internet. Revisa tu red e intenta de nuevo.'
+  : e?.code === '23505' ? 'Ese pago ya estaba registrado.'
+  : e?.code === '23503' ? 'No se puede eliminar porque tiene movimientos.'
   : `No se pudo guardar. ${e?.message ?? 'Intenta de nuevo.'}`
 
 export function Provider({ backend, email, signOut, go, children }: { backend: Backend; email: string; signOut(): void; go(p: string): void; children: ReactNode }) {
   const [s, set] = useState<{ profile: Profile; data: Data } | null>(null)
   const [err, setErr] = useState(''), [msg, setMsg] = useState('')
   const load = useCallback(async () => {
-    try { set(await backend.load()); setErr('') } catch (e: any) { setErr(e?.message ?? 'Error de conexión') }
+    try { const r = await backend.load(); set({ ...r, data: withDue(r.data, r.profile.payday) }); setErr('') } catch (e: any) { setErr(e?.message ?? 'Error de conexión') }
   }, [backend])
   useEffect(() => { load() }, [load])
   // Al volver a la app se actualizan los datos registrados desde otro dispositivo.

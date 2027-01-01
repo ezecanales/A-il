@@ -18,7 +18,7 @@ export function Money({ value, onChange, ...p }: { value: string; onChange(v: st
   return <span className="money"><i aria-hidden>$</i><input inputMode="decimal" autoComplete="off" placeholder="0.00" value={value} onChange={e => onChange(e.target.value)} {...p} /></span>
 }
 /** Formulario con estado de envío y error visibles. `onSave` puede lanzar un texto para mostrarlo. */
-export function Form({ onSave, submit, children, onDelete, deleteText }: { onSave(): Promise<void>; submit: string; children: ReactNode; onDelete?(): Promise<void>; deleteText?: string }) {
+export function Form({ onSave, submit, children, onDelete, deleteText, deleteLabel = 'Eliminar' }: { onSave(): Promise<void>; submit: string; children: ReactNode; onDelete?(): Promise<void>; deleteText?: string; deleteLabel?: string }) {
   const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [ask, setAsk] = useState(false)
   const run = async (f: () => Promise<void>) => {
     setBusy(true); setErr('')
@@ -28,8 +28,8 @@ export function Form({ onSave, submit, children, onDelete, deleteText }: { onSav
     {children}
     {err && <p className="error" role="alert">{err}</p>}
     {ask ? <div className="ask"><p>{deleteText ?? 'Se eliminará y no se puede deshacer.'}</p>
-      <div className="row"><button type="button" className="btn danger" disabled={busy} onClick={() => run(onDelete!)}>Eliminar</button><button type="button" className="btn ghost" onClick={() => setAsk(false)}>Conservar</button></div></div>
-      : <div className="row end">{onDelete && <button type="button" className="btn ghost left" onClick={() => setAsk(true)}>Eliminar</button>}
+      <div className="row"><button type="button" className="btn danger" disabled={busy} onClick={() => run(onDelete!)}>{deleteLabel}</button><button type="button" className="btn ghost" onClick={() => setAsk(false)}>Conservar</button></div></div>
+      : <div className="row end">{onDelete && <button type="button" className="btn ghost left" onClick={() => setAsk(true)}>{deleteLabel}</button>}
         <button className="btn" disabled={busy}>{busy ? 'Guardando…' : submit}</button></div>}
   </form>
 }

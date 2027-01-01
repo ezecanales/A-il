@@ -37,6 +37,15 @@ export function dueIn(c: Cycle, day: number): string {
 }
 /** La misma fecha n meses después, recortada si el mes es más corto. */
 export const addMonths = (s: string, n: number, day = toDate(s).getDate()) => { const d = toDate(s), m = new Date(d.getFullYear(), d.getMonth() + n, 1); return clamp(m.getFullYear(), m.getMonth(), day) }
+/** Vencimientos mensuales de un día, desde una fecha (incluida). */
+export function* dues(day: number, from: string) {
+  for (let n = 0; n < 1200; n++) { const x = addMonths(`${from.slice(0, 7)}-01`, n, day); if (x >= from) yield x }
+}
+/** Ciclo que paga un salario: si entra hasta 5 días antes del día de pago (fin de semana o feriado) es el del ciclo siguiente. */
+export const payCycle = (date: string, payday: number): Cycle => {
+  const c = cycleOf(date, payday)
+  return daysBetween(date, c.next) <= 5 ? cycleOf(c.next, payday) : c
+}
 const M = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 export const short = (s: string) => { const d = toDate(s); return `${d.getDate()} ${M[d.getMonth()]}` }
 export const long = (s: string) => `${short(s)} ${toDate(s).getFullYear()}`

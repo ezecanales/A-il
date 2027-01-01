@@ -5,7 +5,7 @@ import { useStore } from '../store'
 import { Empty, Head } from '../ui'
 import { cycleName, inCycle, shift, short, today, type Cycle } from '../lib/cycle'
 import { sum, usd } from '../lib/money'
-import { totals } from '../lib/calc'
+import { cycleDate, totals } from '../lib/calc'
 import { KIND_LABEL, type Tx } from '../lib/types'
 import { exportCsv } from '../lib/export'
 
@@ -36,7 +36,7 @@ export function Transactions({ edit }: { edit(t: Tx): void }) {
   const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   const items = useMemo(() => d.transactions.filter(t => {
     const names = [t.note, d.categories.find(x => x.id === t.category_id)?.name, d.goals.find(x => x.id === t.goal_id)?.name, d.debts.find(x => x.id === t.debt_id)?.name, t.amount.toFixed(2)].join(' ')
-    return (q ? norm(names).includes(norm(q)) : inCycle(t.date, c)) && (!kind || t.kind === kind) && (!acc || t.account_id === acc || t.to_account_id === acc)
+    return (q ? norm(names).includes(norm(q)) : inCycle(cycleDate(t), c)) && (!kind || t.kind === kind) && (!acc || t.account_id === acc || t.to_account_id === acc)
   }).sort((a, b) => b.date.localeCompare(a.date) || (b.created_at ?? '').localeCompare(a.created_at ?? '')), [d, c, q, kind, acc])
   const t = totals(d, c)
   return <><Head title="Movimientos"><button className="btn ghost" onClick={() => exportCsv(d, items, toast)}>Exportar CSV</button></Head>
